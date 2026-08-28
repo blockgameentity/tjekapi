@@ -1,0 +1,126 @@
+# Tjek API
+
+Go library for reading Tjek/etilbudsavis publication data, hotspot data, catalog PDFs, and cropped offer images.
+
+## Install
+
+```powershell
+go get tjekapi
+```
+
+## SSR Publication IDs
+
+The main SSR helper downloads `https://etilbudsavis.dk/butikker`, finds `<app-data>` elements, decodes their base64 `data-key` values, HTML-decodes their JSON payloads, and builds a company publication index. The businesses page is used because the root page can have a truncated SSR cache.
+
+```go
+ctx := context.Background()
+client := tjekapi.NewClient()
+
+ssr, err := client.FetchSSRData(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+
+for _, item := range ssr.PublicationIDs {
+    fmt.Println(item.Business.Name, item.PublicationIDs)
+}
+```
+
+For a single business:
+
+```go
+ids, err := client.PublicationIDsForBusiness(ctx, "SPAR")
+current, err := client.CurrentPublicationID(ctx, "SPAR")
+```
+
+## Hotspots and PDFs
+
+```go
+publicationID, err := client.CurrentPublicationID(ctx, "SPAR")
+hotspots, err := client.FetchAllHotspots(ctx, publicationID)
+pdfURL, err := client.PDFURLFromPublication(ctx, publicationID)
+```
+
+Use the `pdf` package when you want catalog downloads and cropped hotspot images:
+
+```go
+processor := pdf.NewProcessor()
+err := processor.DownloadPDF(ctx, pdfURL, "work/catalog.pdf")
+```
+
+OCR is optional. Provide an implementation of `pdf.OCRReader` with `pdf.WithOCRReader` to enrich cropped deals with pack-size unit prices.
+
+## CLI Test Project
+
+`cli/` is a separate Go module that uses this library through a local `replace`.
+
+```powershell
+cd cli
+go run . publications -business SPAR
+go run . current -business SPAR
+go run . hotspots -publication <id>
+go run . pdf-url -publication <id>
+```
+
+## Full Collector
+
+`collector/` is a separate Go project for crawling all businesses and all publication IDs from the SSR business list. It writes a nested archive to disk:
+
+```text
+collected/
+  manifest.json
+  Business_publicId/
+    data/business.json
+    publicationId/
+      catalog.pdf
+      images/*.png
+      data/publication.json
+      data/hotspots.json
+      data/offer_details.json
+      data/offers.json
+      data/manifest.json
+```
+
+Run it with:
+
+```powershell
+cd collector
+go run . -out collected
+```
+
+Useful test flags:
+
+```powershell
+go run . -out sample -limit-businesses 1 -limit-publications 1
+go run . -out data-only -skip-pdf -skip-images
+```
+
+Speed/concurrency knobs:
+
+```powershell
+go run . -out collected -publication-workers 16 -hotspot-workers 12 -offer-workers 12 -pdf-workers 16 -image-workers 24
+```
+
+Rate limits are centralized in `ratelimit.go`. The default limiter is enabled for API calls, PDF downloads, Incito section calls, and Incito image downloads:
+
+| Endpoint | Default |
+| --- | --- |
+| Website SSR pages | 1 request/second |
+| etilbudsavis app-cache offer data | 4 requests/second |
+| publication-viewer hotspots | 10 requests/second |
+| catalog download lookup | 4 requests/second |
+| Incito publication layout | 2 requests/second |
+| Incito section layout | 8 requests/second |
+| PDF files | 2 requests/second |
+| image files | 16 requests/second |
+| other endpoints | 4 requests/second |
+
+Customize them by editing `DefaultRateLimits()` or by passing `tjekapi.WithRateLimits(...)` / `tjekapi.WithRateLimiter(...)`. Share the same limiter with `pdf.WithRateLimiter(...)` when you want one global throttle across the API client and PDF processor.
+
+The collector uses each publication PDF as the image source, rendering/cropping the hotspot rectangles so the saved images come from the catalog pixels. PDF rendering is backed by a shared PDFium worker pool, defaulting to `GOMAXPROCS`, and the Tjek client also has concurrent hotspot-page and offer-detail batch fetchers.
+
+Some stores, such as Matas and Nazar, use Tjek's Incito HTML/layout format instead of a downloadable catalog PDF. When the PDF/hotspot path is empty or unavailable, the collector calls `v4/rpc/generate_incito_from_publication`, saves `data/incito.json`, converts Incito data into the same `hotspots.json`, `offer_details.json`, and `offers.json` shape, and downloads product images into the same `images/` folder. Matas-style Incito pages expose `tjek.offer.v1` product blocks directly. Nazar-style Incito pages expose embedded `generate_incito_from_publication_section` requests; the collector follows those section requests and synthesizes compatible offer records from section offer IDs, text, prices, and images.
+
+Nested publication manifests are written as checkpoints. A resumed run skips complete publications, retries incomplete ones, and overwrites refreshed JSON/manifests without requiring you to delete the output folder. Use `-force` to deliberately re-fetch and replace already-complete PDFs and cropped PNGs.
+
+Unit-price data comes from the etilbudsavis app-cache request shown in `har.txt`: `["offer",{"publicId":"..."}]` is posted to `https://etilbudsavis.dk/` and decoded into `OfferDetails`.

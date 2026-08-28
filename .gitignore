@@ -1,0 +1,27 @@
+# Go build outputs
+bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Local test/build caches
+.gocache/
+
+# Runtime artifacts produced by PDF/deal workflows
+work/
+collector/collected/
+collector/collected_/
+collector/sample/
+collector/data-only/
+collector/smoke/
+
+# Local environment/config
+.env
+*.local
+har.txt
+*.har
+
+# Editor/OS noise
+.DS_Store
+Thumbs.db
