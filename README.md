@@ -52,13 +52,27 @@ OCR is optional. The integration uses [PaddleOCR](https://github.com/PaddlePaddl
 through a long-lived Python worker, so
 the models are loaded once and reused for all cropped images:
 
+Use [uv](https://docs.astral.sh/uv/) to install the OCR runtime. The repository
+commits both `pyproject.toml` and `uv.lock`, and `.python-version` pins the
+environment to CPython 3.12.
+
 ```powershell
-python -m pip install paddlepaddle==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
-python -m pip install "paddleocr[all]==3.7.0"
+# Install uv once if it is not already installed.
+winget install --id=astral-sh.uv -e
+
+# Run these commands from the repository root.
+uv python install 3.12
+uv sync
+
+# Verify the environment and print the interpreter used by uv.
+uv run --locked python -c "import paddleocr, sys; print(sys.executable)"
 ```
 
-Use a Python version supported by PaddlePaddle and PaddleOCR (the upstream
-3.7 documentation currently lists Python 3.8 through 3.12).
+For macOS and Linux, use the installation instructions in the
+[uv documentation](https://docs.astral.sh/uv/getting-started/installation/).
+`uv sync` creates `.venv` and installs the locked PaddlePaddle CPU and
+PaddleOCR dependencies without requiring manual activation. `uv run` selects
+the pinned Python version and synchronizes the environment when needed.
 
 ```go
 processor := pdf.NewProcessor(pdf.WithPaddleOCR(
@@ -70,8 +84,17 @@ defer processor.Close()
 
 `PaddleOCRReader` invokes `python` by default. Use
 `pdf.WithPaddleOCRPython("py", "-3")` or set `PADDLEOCR_PYTHON` when another
-interpreter is needed. PaddleOCR and its model files are required only when
-the first OCR request is made. The default worker uses PaddleOCR's `paddle`
+interpreter is needed. When using the uv environment from PowerShell, point
+the worker at uv's interpreter before running the Go collector:
+
+```powershell
+$env:PADDLEOCR_PYTHON = (uv run --locked python -c "import sys; print(sys.executable)").Trim()
+cd collector
+go run . -out collected -ocr -paddleocr-language da -paddleocr-device cpu
+```
+
+PaddleOCR and its model files are required only when the first OCR request is
+made. The default worker uses PaddleOCR's `paddle`
 engine with document orientation, unwarping, and text-line orientation
 disabled because catalog crops are already tightly rendered.
 

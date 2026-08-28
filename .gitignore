@@ -7,6 +7,7 @@ coverage.*
 
 # Local test/build caches
 .gocache/
+.venv/
 __pycache__/
 *.py[cod]
 
