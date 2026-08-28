@@ -132,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--lang", default="da")
     parser.add_argument("--engine", default="paddle")
-    parser.add_argument("--device", default="")
+    parser.add_argument("--device", default="cpu")
     arguments = parser.parse_args()
 
     # Model initialization can be noisy. Keep all non-protocol output off

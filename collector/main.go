@@ -34,7 +34,7 @@ func main() {
 	flag.StringVar(&paddleOCRPython, "paddleocr-python", "", "Python executable used by PaddleOCR; empty uses PADDLEOCR_PYTHON or python")
 	flag.StringVar(&paddleOCRLanguage, "paddleocr-language", "da", "PaddleOCR language/model family")
 	flag.StringVar(&paddleOCREngine, "paddleocr-engine", "paddle", "PaddleOCR inference engine")
-	flag.StringVar(&paddleOCRDevice, "paddleocr-device", "", "PaddleOCR device, such as cpu or gpu:0")
+	flag.StringVar(&paddleOCRDevice, "paddleocr-device", "cpu", "PaddleOCR device, such as cpu or gpu:0")
 	flag.BoolVar(&force, "force", false, "re-fetch publications even when their manifest says they are complete")
 	flag.IntVar(&publicationWorkers, "publication-workers", defaultPublicationWorkers, "concurrent publication workers")
 	flag.IntVar(&hotspotWorkers, "hotspot-workers", defaultHotspotWorkers, "concurrent hotspot page workers per publication")

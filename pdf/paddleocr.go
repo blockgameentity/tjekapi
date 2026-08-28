@@ -20,6 +20,7 @@ const (
 	defaultPaddleOCRPython     = "python"
 	defaultPaddleOCRLanguage   = "da"
 	defaultPaddleOCREngine     = "paddle"
+	defaultPaddleOCRDevice     = "cpu"
 	paddleOCRWorkerLogBytes    = 32 * 1024
 	paddleOCRWorkerMaxLine     = 8 * 1024 * 1024
 	paddleOCRWorkerStopTimeout = 5 * time.Second
@@ -36,7 +37,8 @@ type PaddleOCROption func(*PaddleOCRReader)
 // worker alive avoids loading the PaddleOCR models for every image.
 //
 // PaddleOCR itself is installed separately in a Python environment. The
-// reader defaults to invoking "python" and can be configured with
+// reader defaults to invoking "python" with the Danish language model, the
+// Paddle inference engine, and CPU execution. It can be configured with
 // WithPaddleOCRPython when another interpreter is required.
 type PaddleOCRReader struct {
 	pythonCommand string
@@ -71,6 +73,7 @@ func NewPaddleOCRReader(options ...PaddleOCROption) *PaddleOCRReader {
 		pythonCommand: pythonCommand,
 		language:      defaultPaddleOCRLanguage,
 		engine:        defaultPaddleOCREngine,
+		device:        defaultPaddleOCRDevice,
 	}
 	for _, option := range options {
 		if option != nil {
@@ -85,6 +88,9 @@ func NewPaddleOCRReader(options ...PaddleOCROption) *PaddleOCRReader {
 	}
 	if strings.TrimSpace(reader.engine) == "" {
 		reader.engine = defaultPaddleOCREngine
+	}
+	if strings.TrimSpace(reader.device) == "" {
+		reader.device = defaultPaddleOCRDevice
 	}
 	return reader
 }
@@ -118,7 +124,7 @@ func WithPaddleOCREngine(engine string) PaddleOCROption {
 }
 
 // WithPaddleOCRDevice selects the PaddleOCR device, for example "cpu" or a
-// configured GPU device. An empty value lets PaddleOCR choose its default.
+// configured GPU device. The default is "cpu".
 func WithPaddleOCRDevice(device string) PaddleOCROption {
 	return func(reader *PaddleOCRReader) {
 		reader.device = strings.TrimSpace(device)

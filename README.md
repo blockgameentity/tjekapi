@@ -75,12 +75,13 @@ PaddleOCR dependencies without requiring manual activation. `uv run` selects
 the pinned Python version and synchronizes the environment when needed.
 
 ```go
-processor := pdf.NewProcessor(pdf.WithPaddleOCR(
-    pdf.WithPaddleOCRLanguage("da"),
-    pdf.WithPaddleOCRDevice("cpu"),
-))
+processor := pdf.NewProcessor(pdf.WithPaddleOCR())
 defer processor.Close()
 ```
+
+The default PaddleOCR configuration is Danish (`da`) on the CPU (`cpu`). Use
+`WithPaddleOCRLanguage`, `WithPaddleOCRDevice`, or `WithPaddleOCREngine` only
+when overriding those defaults.
 
 `PaddleOCRReader` invokes `python` by default. Use
 `pdf.WithPaddleOCRPython("py", "-3")` or set `PADDLEOCR_PYTHON` when another
@@ -90,7 +91,7 @@ the worker at uv's interpreter before running the Go collector:
 ```powershell
 $env:PADDLEOCR_PYTHON = (uv run --locked python -c "import sys; print(sys.executable)").Trim()
 cd collector
-go run . -out collected -ocr -paddleocr-language da -paddleocr-device cpu
+go run . -out collected -ocr
 ```
 
 PaddleOCR and its model files are required only when the first OCR request is
@@ -149,10 +150,11 @@ Speed/concurrency knobs:
 go run . -out collected -publication-workers 16 -hotspot-workers 12 -offer-workers 12 -pdf-workers 16 -image-workers 24
 ```
 
-Add `-ocr` to the collector command to enable PaddleOCR pack-size enrichment:
+Add `-ocr` to the collector command to enable PaddleOCR pack-size enrichment.
+It defaults to the Danish language model and CPU execution:
 
 ```powershell
-go run . -out collected -ocr -paddleocr-language da -paddleocr-device cpu
+go run . -out collected -ocr
 ```
 
 Rate limits are centralized in `ratelimit.go`. The default limiter is enabled for API calls, PDF downloads, Incito section calls, and Incito image downloads:

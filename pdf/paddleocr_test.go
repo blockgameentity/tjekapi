@@ -36,6 +36,21 @@ func TestNewPaddleOCRReaderAppliesOptions(t *testing.T) {
 	}
 }
 
+func TestNewPaddleOCRReaderUsesDanishCPUDefaults(t *testing.T) {
+	reader := NewPaddleOCRReader()
+	defer reader.Close()
+
+	if reader.language != "da" {
+		t.Fatalf("language = %q, want da", reader.language)
+	}
+	if reader.engine != "paddle" {
+		t.Fatalf("engine = %q, want paddle", reader.engine)
+	}
+	if reader.device != "cpu" {
+		t.Fatalf("device = %q, want cpu", reader.device)
+	}
+}
+
 func TestPaddleOCRReaderRejectsInvalidUseWithoutStartingPython(t *testing.T) {
 	var reader *PaddleOCRReader
 	if _, err := reader.Text("image.png"); err == nil || !strings.Contains(err.Error(), "nil") {
@@ -68,6 +83,9 @@ class Result:
 
 class PaddleOCR:
     def __init__(self, **kwargs):
+        assert kwargs.get("lang") == "da"
+        assert kwargs.get("engine") == "paddle"
+        assert kwargs.get("device") == "cpu"
         print("initialization diagnostic")
 
     def predict(self, image_path):
