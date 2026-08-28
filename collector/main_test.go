@@ -43,12 +43,47 @@ func TestPublicationCompleteRequiresDataPDFAndCroppedPNGs(t *testing.T) {
 	if !publicationComplete(manifest, collectConfig{}, "pub-1") {
 		t.Fatal("expected complete publication to be reusable")
 	}
+	if publicationComplete(manifest, collectConfig{EnableOCR: true}, "pub-1") {
+		t.Fatal("expected an OCR-enabled run to refresh a manifest produced without OCR")
+	}
+	manifest.OCRBackend = ocrBackendPaddleOCR
+	if !publicationComplete(manifest, collectConfig{EnableOCR: true}, "pub-1") {
+		t.Fatal("expected PaddleOCR manifest to be reusable")
+	}
 
 	if err := os.Remove(filepath.Join(imageDir, "offer.png")); err != nil {
 		t.Fatal(err)
 	}
 	if publicationComplete(manifest, collectConfig{}, "pub-1") {
 		t.Fatal("expected missing cropped image to make publication incomplete")
+	}
+}
+
+func TestCollectedOffersPreservePaddleOCREnrichment(t *testing.T) {
+	unitPrice := 95.0 / 18.0
+	hotspots := []tjekapi.Hotspot{{
+		OfferID:   "offer-1",
+		OfferName: "Carlsberg DKK 95",
+	}}
+	deals := []tjekapi.Deal{{
+		ImagePath:    "offer.png",
+		UnitPrice:    &unitPrice,
+		PackQuantity: 18,
+		PackVolumeCL: 33,
+	}}
+
+	offers := collectedOffers(hotspots, nil, deals, tjekapi.Business{}, false)
+	if len(offers) != 1 {
+		t.Fatalf("collected offers = %d, want 1", len(offers))
+	}
+	if offers[0].UnitPrice == nil || *offers[0].UnitPrice != unitPrice {
+		t.Fatalf("UnitPrice = %v, want %.6f", offers[0].UnitPrice, unitPrice)
+	}
+	if offers[0].PackQuantity != 18 {
+		t.Fatalf("PackQuantity = %d, want 18", offers[0].PackQuantity)
+	}
+	if offers[0].PackVolumeCL != 33 {
+		t.Fatalf("PackVolumeCL = %d, want 33", offers[0].PackVolumeCL)
 	}
 }
 

@@ -48,7 +48,32 @@ processor := pdf.NewProcessor()
 err := processor.DownloadPDF(ctx, pdfURL, "work/catalog.pdf")
 ```
 
-OCR is optional. Provide an implementation of `pdf.OCRReader` with `pdf.WithOCRReader` to enrich cropped deals with pack-size unit prices.
+OCR is optional. The integration uses [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
+through a long-lived Python worker, so
+the models are loaded once and reused for all cropped images:
+
+```powershell
+python -m pip install paddlepaddle==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+python -m pip install "paddleocr[all]==3.7.0"
+```
+
+Use a Python version supported by PaddlePaddle and PaddleOCR (the upstream
+3.7 documentation currently lists Python 3.8 through 3.12).
+
+```go
+processor := pdf.NewProcessor(pdf.WithPaddleOCR(
+    pdf.WithPaddleOCRLanguage("da"),
+    pdf.WithPaddleOCRDevice("cpu"),
+))
+defer processor.Close()
+```
+
+`PaddleOCRReader` invokes `python` by default. Use
+`pdf.WithPaddleOCRPython("py", "-3")` or set `PADDLEOCR_PYTHON` when another
+interpreter is needed. PaddleOCR and its model files are required only when
+the first OCR request is made. The default worker uses PaddleOCR's `paddle`
+engine with document orientation, unwarping, and text-line orientation
+disabled because catalog crops are already tightly rendered.
 
 ## CLI Test Project
 
@@ -99,6 +124,12 @@ Speed/concurrency knobs:
 
 ```powershell
 go run . -out collected -publication-workers 16 -hotspot-workers 12 -offer-workers 12 -pdf-workers 16 -image-workers 24
+```
+
+Add `-ocr` to the collector command to enable PaddleOCR pack-size enrichment:
+
+```powershell
+go run . -out collected -ocr -paddleocr-language da -paddleocr-device cpu
 ```
 
 Rate limits are centralized in `ratelimit.go`. The default limiter is enabled for API calls, PDF downloads, Incito section calls, and Incito image downloads:

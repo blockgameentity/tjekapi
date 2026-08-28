@@ -17,11 +17,28 @@ func run(ctx context.Context, config collectConfig) error {
 	config = normalizeConfig(config)
 	rateLimiter := tjekapi.NewRateLimiter(tjekapi.DefaultRateLimits())
 	client := tjekapi.NewClient(tjekapi.WithRateLimiter(rateLimiter))
-	pdfProcessor := pdf.NewProcessor(
+	processorOptions := []pdf.Option{
 		pdf.WithOverwrite(true),
 		pdf.WithRenderWorkers(config.PDFWorkers),
 		pdf.WithRateLimiter(rateLimiter),
-	)
+	}
+	if config.EnableOCR {
+		ocrOptions := make([]pdf.PaddleOCROption, 0, 4)
+		if config.PaddleOCRPython != "" {
+			ocrOptions = append(ocrOptions, pdf.WithPaddleOCRPython(config.PaddleOCRPython))
+		}
+		if config.PaddleOCRLanguage != "" {
+			ocrOptions = append(ocrOptions, pdf.WithPaddleOCRLanguage(config.PaddleOCRLanguage))
+		}
+		if config.PaddleOCREngine != "" {
+			ocrOptions = append(ocrOptions, pdf.WithPaddleOCREngine(config.PaddleOCREngine))
+		}
+		if config.PaddleOCRDevice != "" {
+			ocrOptions = append(ocrOptions, pdf.WithPaddleOCRDevice(config.PaddleOCRDevice))
+		}
+		processorOptions = append(processorOptions, pdf.WithPaddleOCR(ocrOptions...))
+	}
+	pdfProcessor := pdf.NewProcessor(processorOptions...)
 	defer pdfProcessor.Close()
 
 	if err := os.MkdirAll(config.OutputDir, 0o755); err != nil {

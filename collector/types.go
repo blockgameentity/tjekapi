@@ -24,6 +24,7 @@ type CollectedPublication struct {
 	PDFPath       string              `json:"pdfPath,omitempty"`
 	PDFURL        string              `json:"pdfUrl,omitempty"`
 	Source        string              `json:"source,omitempty"`
+	OCRBackend    string              `json:"ocrBackend,omitempty"`
 	HotspotCount  int                 `json:"hotspotCount"`
 	OfferCount    int                 `json:"offerCount"`
 	Offers        []CollectedOffer    `json:"offers"`
@@ -31,10 +32,13 @@ type CollectedPublication struct {
 }
 
 type CollectedOffer struct {
-	Hotspot   tjekapi.Hotspot         `json:"hotspot"`
-	Parsed    tjekapi.ParsedOfferName `json:"parsed"`
-	Details   *tjekapi.OfferDetails   `json:"details,omitempty"`
-	ImagePath string                  `json:"imagePath,omitempty"`
+	Hotspot      tjekapi.Hotspot         `json:"hotspot"`
+	Parsed       tjekapi.ParsedOfferName `json:"parsed"`
+	Details      *tjekapi.OfferDetails   `json:"details,omitempty"`
+	ImagePath    string                  `json:"imagePath,omitempty"`
+	UnitPrice    *float64                `json:"unitPrice,omitempty"`
+	PackQuantity int                     `json:"packQuantity,omitempty"`
+	PackVolumeCL int                     `json:"packVolumeCL,omitempty"`
 }
 
 type publicationTask struct {

@@ -21,6 +21,9 @@ func collectPublication(ctx context.Context, client *tjekapi.Client, pdfProcesso
 		Publication:   publication,
 		Directory:     publicationDir,
 	}
+	if config.EnableOCR && !config.SkipImages {
+		result.OCRBackend = ocrBackendPaddleOCR
+	}
 
 	if !config.Force {
 		if existing, ok := loadPublicationManifest(filepath.Join(dataDir, "manifest.json")); ok && publicationComplete(existing, config, publication.ID) {
@@ -159,7 +162,11 @@ func collectedOffers(hotspots []tjekapi.Hotspot, details map[string]tjekapi.Offe
 			collected.Details = &detail
 		}
 		if !skipImages && index < len(deals) {
-			collected.ImagePath = deals[index].ImagePath
+			deal := deals[index]
+			collected.ImagePath = deal.ImagePath
+			collected.UnitPrice = deal.UnitPrice
+			collected.PackQuantity = deal.PackQuantity
+			collected.PackVolumeCL = deal.PackVolumeCL
 		}
 		offers = append(offers, collected)
 	}

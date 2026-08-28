@@ -62,6 +62,9 @@ func publicationComplete(manifest CollectedPublication, config collectConfig, pu
 	if manifest.PublicationID != publicationID || manifest.Directory == "" || len(manifest.Errors) > 0 {
 		return false
 	}
+	if config.EnableOCR && !config.SkipImages && manifest.OCRBackend != ocrBackendPaddleOCR {
+		return false
+	}
 
 	dataDir := filepath.Join(manifest.Directory, "data")
 	for _, path := range []string{

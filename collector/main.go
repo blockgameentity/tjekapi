@@ -13,6 +13,11 @@ func main() {
 	var limitPublications int
 	var skipPDF bool
 	var skipImages bool
+	var enableOCR bool
+	var paddleOCRPython string
+	var paddleOCRLanguage string
+	var paddleOCREngine string
+	var paddleOCRDevice string
 	var force bool
 	var publicationWorkers int
 	var hotspotWorkers int
@@ -25,6 +30,11 @@ func main() {
 	flag.IntVar(&limitPublications, "limit-publications", 0, "maximum publications per business; 0 means all")
 	flag.BoolVar(&skipPDF, "skip-pdf", false, "skip PDF downloads")
 	flag.BoolVar(&skipImages, "skip-images", false, "skip cropped image generation")
+	flag.BoolVar(&enableOCR, "ocr", false, "enable PaddleOCR pack-size enrichment")
+	flag.StringVar(&paddleOCRPython, "paddleocr-python", "", "Python executable used by PaddleOCR; empty uses PADDLEOCR_PYTHON or python")
+	flag.StringVar(&paddleOCRLanguage, "paddleocr-language", "da", "PaddleOCR language/model family")
+	flag.StringVar(&paddleOCREngine, "paddleocr-engine", "paddle", "PaddleOCR inference engine")
+	flag.StringVar(&paddleOCRDevice, "paddleocr-device", "", "PaddleOCR device, such as cpu or gpu:0")
 	flag.BoolVar(&force, "force", false, "re-fetch publications even when their manifest says they are complete")
 	flag.IntVar(&publicationWorkers, "publication-workers", defaultPublicationWorkers, "concurrent publication workers")
 	flag.IntVar(&hotspotWorkers, "hotspot-workers", defaultHotspotWorkers, "concurrent hotspot page workers per publication")
@@ -39,6 +49,11 @@ func main() {
 		LimitPublications:  limitPublications,
 		SkipPDF:            skipPDF,
 		SkipImages:         skipImages,
+		EnableOCR:          enableOCR,
+		PaddleOCRPython:    paddleOCRPython,
+		PaddleOCRLanguage:  paddleOCRLanguage,
+		PaddleOCREngine:    paddleOCREngine,
+		PaddleOCRDevice:    paddleOCRDevice,
 		Force:              force,
 		PublicationWorkers: publicationWorkers,
 		HotspotWorkers:     hotspotWorkers,

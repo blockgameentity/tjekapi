@@ -7,6 +7,8 @@ coverage.*
 
 # Local test/build caches
 .gocache/
+__pycache__/
+*.py[cod]
 
 # Runtime artifacts produced by PDF/deal workflows
 work/

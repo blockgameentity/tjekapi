@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -97,6 +98,13 @@ func WithOCRReader(reader OCRReader) Option {
 	}
 }
 
+// WithPaddleOCR enables the bundled PaddleOCR integration.
+func WithPaddleOCR(options ...PaddleOCROption) Option {
+	return func(processor *Processor) {
+		processor.ocr = NewPaddleOCRReader(options...)
+	}
+}
+
 // WithOverwrite allows PDF downloads and cropped images to replace existing files.
 func WithOverwrite(overwrite bool) Option {
 	return func(processor *Processor) {
@@ -126,12 +134,21 @@ func WithRateLimiter(limiter *tjekapi.RateLimiter) Option {
 	}
 }
 
-// Close releases the PDFium worker pool, if it was initialized.
+// Close releases the PDFium worker pool and any configured OCR reader that
+// also implements io.Closer, such as PaddleOCRReader.
 func (p *Processor) Close() error {
-	if p.pool == nil {
-		return nil
+	var closeErrs []error
+	if p.pool != nil {
+		if err := p.pool.Close(); err != nil {
+			closeErrs = append(closeErrs, err)
+		}
 	}
-	return p.pool.Close()
+	if closer, ok := p.ocr.(io.Closer); ok {
+		if err := closer.Close(); err != nil {
+			closeErrs = append(closeErrs, err)
+		}
+	}
+	return errors.Join(closeErrs...)
 }
 
 // DownloadPDF downloads and validates a PDF.
