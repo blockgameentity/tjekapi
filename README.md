@@ -99,6 +99,38 @@ made. The default worker uses PaddleOCR's `paddle`
 engine with document orientation, unwarping, and text-line orientation
 disabled because catalog crops are already tightly rendered.
 
+## Prej price comparison (web scraping, no API key)
+
+`prej.go` scrapes the server-rendered prej.dk website instead of the
+metered `api.prej.app` REST API, so there is no key, quota, or commercial
+restriction to manage. Product pages already contain everything needed:
+
+- `application/ld+json` Product block: name, brand, GTIN, image, category.
+- Rendered `ul.price-list li.price-row` rows: per-chain price, quantity,
+  unit price, `Tilbud slutter d. ...` offer badge, and last-seen text.
+- The `PriceChart` `<astro-island>` `props` attribute: 30 days of
+  per-chain/per-day history (`price` in øre plus `date`), encoded as
+  Astro devalue `[tag, payload]` tuples (`[0, ...]` primitives/objects,
+  `[1, ...]` arrays) which the parser revives into plain values.
+
+```go
+ctx := context.Background()
+client := tjekapi.NewClient()
+
+results, err := client.FetchPrejSearch(ctx, "tuborg grøn")
+product, err := client.FetchPrejProduct(ctx, results[0].URL)
+
+summaries := tjekapi.SummarizePrejHistory(product.History)
+verdict := tjekapi.ComparePrejOffer(product, 4.00) // candidate Tjek/avis price
+fmt.Println(verdict.IsGoodDeal, verdict.CheapestChain, verdict.PctAboveLowest)
+```
+
+Pure parsing helpers (`ParsePrejSearch`, `ParsePrejProductPage`,
+`GroupPrejHistoryByChain`, `SummarizePrejHistory`, `ComparePrejOffer`,
+`CheapestPrejPrice`) take HTML or already-fetched data so price-history
+comparison is unit-testable without network access. Prej pages are
+throttled under the `prej-website` endpoint (1 request/second by default).
+
 ## CLI Test Project
 
 `cli/` is a separate Go module that uses this library through a local `replace`.

@@ -20,6 +20,7 @@ const (
 	EndpointIncitoSection     Endpoint = "incito-section"
 	EndpointPDFFile           Endpoint = "pdf-file"
 	EndpointImageFile         Endpoint = "image-file"
+	EndpointPrejWebsite       Endpoint = "prej-website"
 	EndpointOther             Endpoint = "other"
 )
 
@@ -43,6 +44,7 @@ func DefaultRateLimits() RateLimitConfig {
 		EndpointIncitoSection:     {Requests: 8, Per: time.Second},
 		EndpointPDFFile:           {Requests: 2, Per: time.Second},
 		EndpointImageFile:         {Requests: 16, Per: time.Second},
+		EndpointPrejWebsite:       {Requests: 1, Per: time.Second},
 		EndpointOther:             {Requests: 4, Per: time.Second},
 	}
 }
@@ -153,6 +155,8 @@ func endpointForURL(endpoint string) Endpoint {
 		}
 	case "image-transformer-api.tjek.com":
 		return EndpointImageFile
+	case "prej.dk", "www.prej.dk":
+		return EndpointPrejWebsite
 	default:
 		return EndpointOther
 	}
