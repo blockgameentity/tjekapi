@@ -4,6 +4,7 @@ go 1.25.0
 
 require (
 	github.com/klippa-app/go-pdfium v1.19.4
+	golang.org/x/image v0.30.0
 	golang.org/x/net v0.56.0
 )
 

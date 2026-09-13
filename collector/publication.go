@@ -51,8 +51,12 @@ func collectPublication(ctx context.Context, client *tjekapi.Client, pdfProcesso
 	}
 
 	pdfPath, offerDetails, detailErr, pdfErr := fetchPublicationData(ctx, client, pdfProcessor, config, publication, publicationDir, &result, hotspots)
-	incitoUsed := useIncitoFallback(ctx, client, business, publication, dataDir, len(hotspots), pdfErr, &hotspots, &offerDetails, &result, &pdfPath)
-	if !incitoUsed && pdfPath != "" {
+	pageImages, pagedUsed := usePagedFallback(ctx, client, pdfProcessor, config, publication, publicationDir, dataDir, pdfPath, pdfErr, &result)
+	incitoUsed := false
+	if !pagedUsed {
+		incitoUsed = useIncitoFallback(ctx, client, business, publication, dataDir, len(hotspots), pdfErr, &hotspots, &offerDetails, &result, &pdfPath)
+	}
+	if !incitoUsed && !pagedUsed && pdfPath != "" {
 		result.Source = sourcePDF
 	}
 
@@ -66,11 +70,16 @@ func collectPublication(ctx context.Context, client *tjekapi.Client, pdfProcesso
 	if err := writeJSON(filepath.Join(dataDir, "offer_details.json"), offerDetails); err != nil {
 		result.Errors = append(result.Errors, err.Error())
 	}
-	recordPDFError(publication.ID, pdfErr, &result)
+	recordPDFError(publication.ID, pdfErr, pagedUsed, &result)
 
 	deals := dealsFromHotspots(hotspots)
-	if !config.SkipImages && pdfPath != "" {
-		deals = pdfProcessor.ProcessDealImages(pdfPath, deals, imageDir)
+	if !config.SkipImages {
+		switch {
+		case pagedUsed:
+			deals = pdfProcessor.ProcessDealImagesFromPages(pageImages, deals, imageDir)
+		case pdfPath != "":
+			deals = pdfProcessor.ProcessDealImages(pdfPath, deals, imageDir)
+		}
 	}
 	offers := collectedOffers(hotspots, offerDetails, deals, business, config.SkipImages)
 	if incitoUsed && !config.SkipImages {
@@ -150,6 +159,33 @@ func useIncitoFallback(ctx context.Context, client *tjekapi.Client, business tje
 	return true
 }
 
+func usePagedFallback(ctx context.Context, client *tjekapi.Client, pdfProcessor *pdf.Processor, config collectConfig, publication tjekapi.Publication, publicationDir, dataDir, pdfPath string, pdfErr error, result *CollectedPublication) ([]string, bool) {
+	if pdfPath != "" || config.SkipImages {
+		return nil, false
+	}
+	// Only fall back to page images when the PDF path failed. A nil pdfErr
+	// with an empty pdfPath (e.g. SkipPDF) means there is nothing to fall back from.
+	if pdfErr == nil {
+		return nil, false
+	}
+	pageURLs, err := client.CatalogPageImageURLs(ctx, publication.ID)
+	if err != nil {
+		return nil, false
+	}
+	pagesDir := filepath.Join(publicationDir, "pages")
+	pagePaths, err := pdfProcessor.DownloadCatalogPages(ctx, pageURLs, pagesDir)
+	if err != nil || len(pagePaths) == 0 {
+		return nil, false
+	}
+	result.Source = sourcePaged
+	result.PageImages = pagePaths
+	if err := writeJSON(filepath.Join(dataDir, "pages.json"), pageURLs); err != nil {
+		result.Errors = append(result.Errors, err.Error())
+	}
+	log.Printf("using paged images for %s / %s (%d pages)", publication.ID, result.PublicationID, len(pagePaths))
+	return pagePaths, true
+}
+
 func collectedOffers(hotspots []tjekapi.Hotspot, details map[string]tjekapi.OfferDetails, deals []tjekapi.Deal, business tjekapi.Business, skipImages bool) []CollectedOffer {
 	offers := make([]CollectedOffer, 0, len(hotspots))
 	for index, hotspot := range hotspots {
@@ -173,8 +209,13 @@ func collectedOffers(hotspots []tjekapi.Hotspot, details map[string]tjekapi.Offe
 	return offers
 }
 
-func recordPDFError(publicationID string, pdfErr error, result *CollectedPublication) {
+func recordPDFError(publicationID string, pdfErr error, pagedUsed bool, result *CollectedPublication) {
 	if pdfErr == nil {
+		return
+	}
+	// A paged fallback fully replaces the PDF: hotspots, offer details and
+	// cropped images all come from the catalog page images.
+	if pagedUsed && tjekapi.IsPDFNotAvailable(pdfErr) {
 		return
 	}
 	if result.PDFURL == "" {

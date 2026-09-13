@@ -113,6 +113,50 @@ func TestPublicationCompleteCanSkipLargeArtifacts(t *testing.T) {
 	}
 }
 
+func TestPublicationCompleteAcceptsPagedWithoutPDF(t *testing.T) {
+	publicationDir := t.TempDir()
+	dataDir := filepath.Join(publicationDir, "data")
+	imageDir := filepath.Join(publicationDir, "images")
+	pagesDir := filepath.Join(publicationDir, "pages")
+	for _, path := range []string{
+		filepath.Join(dataDir, "publication.json"),
+		filepath.Join(dataDir, "hotspots.json"),
+		filepath.Join(dataDir, "offer_details.json"),
+		filepath.Join(dataDir, "offers.json"),
+		filepath.Join(dataDir, "manifest.json"),
+		filepath.Join(dataDir, "pages.json"),
+		filepath.Join(pagesDir, "page-001.webp"),
+		filepath.Join(imageDir, "offer.png"),
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	manifest := CollectedPublication{
+		PublicationID: "kac7DDUo",
+		Directory:     publicationDir,
+		Source:        sourcePaged,
+		PageImages:    []string{filepath.Join(pagesDir, "page-001.webp")},
+		OfferCount:    1,
+		Offers: []CollectedOffer{
+			{ImagePath: filepath.Join(imageDir, "offer.png")},
+		},
+	}
+
+	if !publicationComplete(manifest, collectConfig{}, "kac7DDUo") {
+		t.Fatal("expected paged publication to be complete without a PDF")
+	}
+
+	manifest.PageImages = nil
+	if publicationComplete(manifest, collectConfig{}, "kac7DDUo") {
+		t.Fatal("expected paged publication without page images to be incomplete")
+	}
+}
+
 func TestPublicationCompleteAcceptsIncitoWithoutPDF(t *testing.T) {
 	publicationDir := t.TempDir()
 	dataDir := filepath.Join(publicationDir, "data")

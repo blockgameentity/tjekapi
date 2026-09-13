@@ -125,21 +125,8 @@ func (w *Workflow) FetchAndProcessDeals(ctx context.Context, business string, ke
 	matchingHotspots := tjekapi.FilterHotspotsByKeywords(hotspots, keywords, w.Logger)
 	finalDeals := tjekapi.GroupAndDeduplicateOffers(matchingHotspots, w.Logger)
 
-	pdfPath := filepath.Join(workDir, "catalog.pdf")
-	if _, err := os.Stat(pdfPath); os.IsNotExist(err) {
-		pdfURL, err := w.Client.PDFURLFromPublication(ctx, publicationID)
-		if err != nil {
-			return nil, err
-		}
-		if err := w.PDFProcessor.DownloadPDF(ctx, pdfURL, pdfPath); err != nil {
-			return nil, err
-		}
-	} else if err != nil {
-		return nil, err
-	}
-
 	outputDir := filepath.Join(workDir, "cropped")
-	dealsWithImages := w.PDFProcessor.ProcessDealImages(pdfPath, finalDeals, outputDir)
+	dealsWithImages := w.processDealsWithPDFFallback(ctx, workDir, publicationID, finalDeals, outputDir)
 
 	validDeals := make([]tjekapi.Deal, 0, len(dealsWithImages))
 	for _, deal := range dealsWithImages {
@@ -151,4 +138,42 @@ func (w *Workflow) FetchAndProcessDeals(ctx context.Context, business string, ke
 
 	w.Logger.Info("valid deals with images and price", slog.Int("count", len(validDeals)))
 	return validDeals, nil
+}
+
+// processDealsWithPDFFallback crops deal images from the catalog PDF when
+// available and falls back to per-page catalog images for paged-only
+// publications without a PDF (e.g. føtex kac7DDUo). A PDF download error that
+// is not ErrPDFNotAvailable is still fatal because it may be transient.
+func (w *Workflow) processDealsWithPDFFallback(ctx context.Context, workDir, publicationID string, finalDeals []tjekapi.Deal, outputDir string) []tjekapi.Deal {
+	pdfPath := filepath.Join(workDir, "catalog.pdf")
+	if stat, err := os.Stat(pdfPath); err == nil && !stat.IsDir() && stat.Size() > 0 {
+		return w.PDFProcessor.ProcessDealImages(pdfPath, finalDeals, outputDir)
+	}
+	pdfURL, err := w.Client.PDFURLFromPublication(ctx, publicationID)
+	if err == nil {
+		if dlErr := w.PDFProcessor.DownloadPDF(ctx, pdfURL, pdfPath); dlErr == nil {
+			return w.PDFProcessor.ProcessDealImages(pdfPath, finalDeals, outputDir)
+		} else if !tjekapi.IsPDFNotAvailable(dlErr) {
+			w.Logger.Warn("failed to download PDF", slog.String("error", dlErr.Error()))
+			return w.PDFProcessor.ProcessDealImages(pdfPath, finalDeals, outputDir)
+		}
+	} else if !tjekapi.IsPDFNotAvailable(err) {
+		w.Logger.Warn("failed to resolve PDF URL", slog.String("error", err.Error()))
+		return w.PDFProcessor.ProcessDealImages(pdfPath, finalDeals, outputDir)
+	}
+	w.Logger.Info("no PDF available, using catalog page images", slog.String("publication_id", publicationID))
+	pageURLs, err := w.Client.CatalogPageImageURLs(ctx, publicationID)
+	if err != nil {
+		w.Logger.Warn("failed to fetch catalog pages", slog.String("error", err.Error()))
+		return finalDeals
+	}
+	pagesDir := filepath.Join(workDir, "pages")
+	pagePaths, err := w.PDFProcessor.DownloadCatalogPages(ctx, pageURLs, pagesDir)
+	if err != nil {
+		w.Logger.Warn("failed to download catalog pages", slog.String("error", err.Error()))
+	}
+	if len(pagePaths) == 0 {
+		return finalDeals
+	}
+	return w.PDFProcessor.ProcessDealImagesFromPages(pagePaths, finalDeals, outputDir)
 }

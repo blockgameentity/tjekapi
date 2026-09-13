@@ -79,7 +79,10 @@ func publicationComplete(manifest CollectedPublication, config collectConfig, pu
 		}
 	}
 
-	if !config.SkipPDF && manifest.Source != sourceIncito && !fileExists(manifest.PDFPath) {
+	if !config.SkipPDF && manifest.Source != sourceIncito && manifest.Source != sourcePaged && !fileExists(manifest.PDFPath) {
+		return false
+	}
+	if manifest.Source == sourcePaged && len(manifest.PageImages) == 0 {
 		return false
 	}
 	if manifest.Source == sourceIncito && !fileExists(filepath.Join(dataDir, "incito.json")) {

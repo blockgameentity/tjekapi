@@ -222,24 +222,6 @@ func (c *Client) fetchHotspotPagesConcurrently(ctx context.Context, publicationI
 	return results
 }
 
-// PDFURLFromPublication returns the direct PDF URL for a publication ID.
-func (c *Client) PDFURLFromPublication(ctx context.Context, publicationID string) (string, error) {
-	endpoint := fmt.Sprintf("https://squid-api.tjek.com/v2/catalogs/%s/download", publicationID)
-
-	var response struct {
-		PDFURL string `json:"pdf_url"`
-	}
-	if err := c.executeJSON(ctx, endpoint, &response); err != nil {
-		return "", err
-	}
-	if response.PDFURL == "" {
-		return "", fmt.Errorf("no PDF URL found for publication %s", publicationID)
-	}
-
-	c.logger.Info("found PDF URL", slog.String("url", response.PDFURL))
-	return response.PDFURL, nil
-}
-
 // GetPDFURLFromPublication preserves the old method name.
 func (c *Client) GetPDFURLFromPublication(ctx context.Context, publicationID string) (string, error) {
 	return c.PDFURLFromPublication(ctx, publicationID)

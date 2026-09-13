@@ -16,6 +16,7 @@ const (
 	EndpointAppCache          Endpoint = "app-cache"
 	EndpointPublicationViewer Endpoint = "publication-viewer"
 	EndpointCatalogDownload   Endpoint = "catalog-download"
+	EndpointCatalog           Endpoint = "catalog"
 	EndpointIncitoPublication Endpoint = "incito-publication"
 	EndpointIncitoSection     Endpoint = "incito-section"
 	EndpointPDFFile           Endpoint = "pdf-file"
@@ -40,6 +41,7 @@ func DefaultRateLimits() RateLimitConfig {
 		EndpointAppCache:          {Requests: 4, Per: time.Second},
 		EndpointPublicationViewer: {Requests: 10, Per: time.Second},
 		EndpointCatalogDownload:   {Requests: 4, Per: time.Second},
+		EndpointCatalog:           {Requests: 4, Per: time.Second},
 		EndpointIncitoPublication: {Requests: 2, Per: time.Second},
 		EndpointIncitoSection:     {Requests: 8, Per: time.Second},
 		EndpointPDFFile:           {Requests: 2, Per: time.Second},
@@ -146,6 +148,8 @@ func endpointForURL(endpoint string) Endpoint {
 		switch {
 		case strings.HasPrefix(parsed.Path, "/v2/catalogs/") && strings.HasSuffix(parsed.Path, "/download"):
 			return EndpointCatalogDownload
+		case strings.HasPrefix(parsed.Path, "/v2/catalogs/"):
+			return EndpointCatalog
 		case parsed.Path == "/v4/rpc/generate_incito_from_publication":
 			return EndpointIncitoPublication
 		case parsed.Path == "/v4/rpc/generate_incito_from_publication_section":

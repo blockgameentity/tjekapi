@@ -23,6 +23,7 @@ type CollectedPublication struct {
 	Directory     string              `json:"directory"`
 	PDFPath       string              `json:"pdfPath,omitempty"`
 	PDFURL        string              `json:"pdfUrl,omitempty"`
+	PageImages    []string            `json:"pageImages,omitempty"`
 	Source        string              `json:"source,omitempty"`
 	OCRBackend    string              `json:"ocrBackend,omitempty"`
 	HotspotCount  int                 `json:"hotspotCount"`
